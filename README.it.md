@@ -93,6 +93,10 @@ Per cambiare il modo di funzionamento:
 - Lo stand-by ferma il riscaldamento. D'inverno attenzione al gelo.
 - Secondo il manuale si possono scrivere anche i setpoint, ma qui **non è stato provato**: vedi [mapping.md](mapping.md#registri-che-si-scrivono).
 
+## Contribuire
+
+Hai provato un altro modello, verificato un registro o trovato un errore? **Apri una pull request**: fai un fork, modifica il file su un nuovo branch e proponi la modifica. Scrivi che modello hai, cosa hai provato e, per un registro nuovo, la pagina del manuale. Se preferisci, apri una issue. Per i problemi di sicurezza vedi [SECURITY.md](SECURITY.md).
+
 ## Riferimenti Unical
 
 - [Pagina del prodotto HP_OWER ONE R][prod]

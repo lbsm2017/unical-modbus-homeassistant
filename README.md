@@ -93,6 +93,10 @@ To change the operating mode:
 - Standby stops heating. In winter, mind the frost.
 - Setpoints can be written according to the manual, but this has **not been tested** here: see [registers.md](registers.md#write).
 
+## Contribute
+
+Tried another model, tested a register or found a mistake? **Open a pull request**: fork the repository, change the file on a new branch and propose it. Please say which model you have, what you tested and, for a new register, the page of the manual. If you prefer, open an issue. For security problems see [SECURITY.md](SECURITY.md).
+
 ## Unical references
 
 - [HP_OWER ONE R product page][prod]
