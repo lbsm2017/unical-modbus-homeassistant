@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check-config:
+    name: Home Assistant check_config (${{ matrix.variant }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [read-only, with-mode]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Minimal /config with a dummy serial port
+        run: |
+          mkdir -p "$RUNNER_TEMP/config/packages"
+          cp packages/*.yaml "$RUNNER_TEMP/config/packages/"
+          if [ "${{ matrix.variant }}" = read-only ]; then
+            rm "$RUNNER_TEMP/config/packages/unical_mode.yaml"
+          fi
+          cd "$RUNNER_TEMP/config"
+          printf 'homeassistant:\n  packages: !include_dir_named packages\n' > configuration.yaml
+          printf 'unical_serial_port: /dev/null\n' > secrets.yaml
+      - name: check_config
+        run: |
+          set -o pipefail
+          docker run --rm -v "$RUNNER_TEMP/config:/config" --entrypoint python3 \
+            ghcr.io/home-assistant/home-assistant:2026.12.3 \
+            -m homeassistant --script check_config -c /config | tee "$RUNNER_TEMP/out.txt"
+          ! grep -Eiq 'invalid config|failed config|general errors' "$RUNNER_TEMP/out.txt"
