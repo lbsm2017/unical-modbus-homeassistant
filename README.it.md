@@ -1,78 +1,95 @@
-# Unical HP_OWER ONE R in Home Assistant via Modbus
+# Pompa di calore Unical via Modbus
 
 [English](README.md)
 
-Leggi una pompa di calore Unical HP_OWER ONE R da Home Assistant e, se vuoi, cambiane il modo di funzionamento, con un cavo RS485 locale. Niente cloud e niente gateway: sono pacchetti YAML per l'[integrazione Modbus](https://www.home-assistant.io/integrations/modbus/) già presente in Home Assistant.
+Come leggere e comandare una pompa di calore **Unical HP_OWER ONE R** via Modbus, con un esempio pronto per Home Assistant.
 
-**Progetto non ufficiale, non affiliato a Unical né approvato da Unical.** L'uso è a tuo rischio: collegarsi a una pompa di calore e scriverci dentro può influire sul funzionamento e sulla garanzia.
+Progetto non ufficiale, non affiliato a Unical. L'uso è a tuo rischio. Provato su una HP_OWER ONE 120R; le altre taglie hanno lo stesso manuale ma non sono state provate.
 
-## Cosa contiene
+## 1. Collegare
 
-| Pacchetto | Cosa fa |
+Servono un adattatore USB-RS485 e un cavo schermato a coppia intrecciata, al massimo 50 m. **Prima spegni la pompa di calore e scollegala dalla corrente.**
+
+| Morsetto della pompa di calore | Adattatore |
 | --- | --- |
-| [`unical_modbus.yaml`](packages/unical_modbus.yaml) | Temperature di acqua, sanitario, esterna e circuito frigorifero, pressioni, velocità di ventilatore e circolatore, ore del compressore, stato |
-| [`unical_status.yaml`](packages/unical_status.yaml) | Modo di funzionamento in testo, codici di allarme (`E001`, `E006`...), sbrinamento, ciclo antilegionella |
-| [`unical_mode.yaml`](packages/unical_mode.yaml) | Facoltativo, **scrive** sulla pompa di calore: `select.unical_mode` con Standby, Heating, Heating + DHW (stand-by, caldo, caldo + sanitario) |
+| X-5.2 (R+) | A / D+ |
+| X-5.1 (R-) | B / D- |
+| X-4.1 (GNDR) | GND |
 
-I primi due leggono soltanto. I nomi delle entità sono in inglese.
+Non collegare X-12: porta i 12 V per il touch screen Unical. Se la macchina non risponde, scambia A e B. Fonte: [manuale di installazione][inst], p. 26.
 
-## Compatibilità
+## 2. Configurare
 
-| Modello | Stato |
+Questi parametri valgono per qualunque programma Modbus:
+
+| Parametro | Valore |
 | --- | --- |
-| HP_OWER ONE 120R (monofase) | Registri e cambio di modo provati su una macchina vera |
-| Altre taglie HP_OWER ONE R | Non provate. Il manuale di controllo è lo stesso, quindi dovrebbero funzionare |
-| MAXA i-32V5 | Non provata. Una [configurazione condivisa da altri utenti](https://community.home-assistant.io/t/modbus-heatpump-issue-configuration-esphome/650658) mostra la stessa mappa di registri |
+| Protocollo | Modbus RTU |
+| Seriale | 9600 baud, 8 bit di dati, parità pari, 1 bit di stop |
+| Indirizzo | 1 |
+| Lettura | funzione 3 (holding register) |
+| Scrittura | funzione 6 o 16 |
 
-Questi pacchetti sono la versione ripulita e rinominata di una configurazione in funzione su quella 120R. I file rinominati superano il controllo di configurazione di Home Assistant, ma non sono stati provati direttamente sulla macchina.
+I numeri dei registri si usano così come sono stampati, senza scarti. Sul bus ci può essere un solo master: Home Assistant **oppure** il touch screen Unical, non tutti e due. Fonte: [manuale di controllo][ctrl], p. 45.
 
-Se provi un altro modello, apri una issue e scrivi cosa funziona.
+## 3. Leggere
 
-## Installazione
+I registri più utili (gli altri sono in [registers.md](registers.md), in inglese):
 
-1. Collega un adattatore USB-RS485 alla pompa di calore: vedi [Wiring](docs/wiring.md) (in inglese).
-2. Trova il percorso stabile dell'adattatore in Impostazioni > Sistema > Hardware > Tutto l'hardware. Comincia con `/dev/serial/by-id/`. Scrivilo in `secrets.yaml`:
+| Registro | Contenuto | Unità |
+| --- | --- | --- |
+| 200 | Stato: 0 stand-by, 2 caldo, 4 sanitario, 6 caldo + sanitario | |
+| 400 / 401 | Acqua in ingresso / in uscita | °C x 10 |
+| 405 | Acqua calda sanitaria | °C x 10 |
+| 428 | Aria esterna | °C x 10 |
+| 950-954 | Allarmi, un bit ciascuno | |
 
-   ```yaml
-   unical_serial_port: /dev/serial/by-id/usb-...
-   ```
+**In Home Assistant:**
 
-3. Copia `unical_modbus.yaml` e `unical_status.yaml` in `/config/packages/` e abilita i pacchetti in `configuration.yaml`:
+1. Copia [unical.yaml](unical.yaml) in `/config/packages/`.
+2. In `configuration.yaml`:
 
    ```yaml
    homeassistant:
      packages: !include_dir_named packages
    ```
 
-4. Controlla la configurazione, riavvia Home Assistant e confronta i valori con il display della macchina.
-5. Solo quando le letture sono giuste, e solo se vuoi cambiare modo da Home Assistant, copia anche `unical_mode.yaml` e riavvia.
+3. In `secrets.yaml`, il percorso del tuo adattatore (Impostazioni > Sistema > Hardware):
 
-## Prima controlla ingresso e uscita dell'acqua
+   ```yaml
+   unical_serial_port: /dev/serial/by-id/usb-...
+   ```
 
-Secondo il manuale il registro 400 è l'ingresso dell'acqua e il 401 l'uscita, e i sensori usano questi nomi. Sulla 120R provata **si comportano al contrario**: quando il compressore scalda, il 400 è più caldo del 401. La causa non è nota; può dipendere da quella singola installazione.
+4. Riavvia e confronta i valori con il display della macchina.
 
-Per controllare la tua: con il compressore in marcia in riscaldamento l'uscita (`water_outlet`) deve essere più calda dell'ingresso (`water_inlet`). Se non lo è, scambia i due valori `address` in `unical_modbus.yaml`. Le due letture valgono solo con il circolatore interno in marcia.
+**Controlla ingresso e uscita dell'acqua.** In riscaldamento l'uscita deve essere più calda dell'ingresso. Sulla macchina provata era il contrario: se succede anche a te, scambia gli indirizzi 400 e 401.
 
-## Cambiare modo
+## 4. Scrivere
 
-`select.unical_mode` chiama `script.unical_set_mode`. Lo script accetta solo 0, 2 e 6, aspetta la conferma dal registro 200 e alla fine lascia utilizzabile il tasto MODE del pannello.
+Per cambiare il modo di funzionamento:
 
-- Il comando di scrittura Modbus di Home Assistant non segnala gli errori a chi lo chiama. Fidati dello stato riletto, non del comando.
-- Non si sa se le scritture finiscono nella memoria permanente del controllore. Non scrivere a ripetizione: scrivi solo quando il modo deve cambiare.
-- Evita di cambiare modo con `binary_sensor.unical_defrost` acceso.
-- Lo stand-by spegne il riscaldamento. D'inverno non usarlo senza sapere come il tuo impianto è protetto dal gelo.
+1. Leggi 7201 e riscrivilo con il bit 0 acceso: abilita i cambi da remoto.
+2. Scrivi il modo in 7200: `0` stand-by, `2` caldo, `6` caldo + sanitario.
+3. Leggi 200 finché mostra il modo nuovo.
+4. Scrivi 7201 con il bit 0 spento. Finché è acceso, il tasto MODE del pannello non funziona.
 
-## Cosa manca, di proposito
+**In Home Assistant:** copia anche [unical_write.yaml](unical_write.yaml), riavvia e lancia `script.unical_set_mode`. Se il tasto MODE smette di funzionare, per esempio dopo un riavvio a metà scrittura, lancia di nuovo lo script.
 
-Setpoint, raffrescamento, solo sanitario, sbrinamento forzato, sfiato e ciclo antilegionella sono documentati in [Registers](docs/registers.md) ma non hanno un'entità, perché la loro scrittura non è stata provata su una macchina vera.
+- Scrivi solo quando qualcosa deve cambiare: non si sa se le scritture consumano la memoria del controllore.
+- Non scrivere mai valori che non sono nel manuale: avverte che possono dare funzionamenti inattesi.
+- Lo stand-by ferma il riscaldamento. D'inverno attenzione al gelo.
+- Secondo il manuale si possono scrivere anche i setpoint, ma qui **non è stato provato**: vedi [registers.md](registers.md#write).
 
-## Documentazione
+## Riferimenti Unical
 
-- [Registers](docs/registers.md): la mappa completa, con ciò che è stato provato
-- [Alarms](docs/alarms.md): codici e bit
-- [Wiring](docs/wiring.md): morsetti, cavo, parametri seriali
-- [Manuale di controllo Unical](https://www.unicalag.it/upload/blocchi/X4028allegatoMANUALE_UTENTE1-1X_00338956-manuale-controllo-hp_ower-one-r_ed5.pdf) (PDF): la fonte della mappa, capitolo 15
+- [Pagina del prodotto HP_OWER ONE R][prod]
+- [Manuale di controllo][ctrl] (PDF): registri Modbus nel capitolo 15, pp. 45-48; allarmi alle pp. 42-44
+- [Manuale di installazione][inst] (PDF): morsetti e cavo
+- [Dati tecnici][data] (PDF)
 
-## Licenza
+[Licenza MIT](LICENSE). Unical e HP_OWER sono marchi del rispettivo proprietario.
 
-[MIT](LICENSE). Unical, HP_OWER e MAXA sono marchi dei rispettivi proprietari, citati solo per identificare i prodotti.
+[prod]: https://www.unicalag.it/prodotti/pompe-di-calore-5509/pompe-di-calore-aria-acqua/4028/hp_ower-one-r
+[ctrl]: https://www.unicalag.it/upload/blocchi/X4028allegatoMANUALE_UTENTE1-1X_00338956-manuale-controllo-hp_ower-one-r_ed5.pdf
+[inst]: https://www.unicalag.it/upload/blocchi/X4028allegatoMANUALE_INSTALLAZIONE1-1X_00338957-manuale-install-hp-ower-one-r-7-ed.pdf
+[data]: https://www.unicalag.it/upload/blocchi/X4028allegatoDATI_TECNICI1-1X_hp_ower-one-r_05-2025_it.pdf

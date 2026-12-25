@@ -14,15 +14,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [read-only, with-mode]
+        variant: [read-only, with-write]
     steps:
       - uses: actions/checkout@v4
       - name: Minimal /config with a dummy serial port
         run: |
           mkdir -p "$RUNNER_TEMP/config/packages"
-          cp packages/*.yaml "$RUNNER_TEMP/config/packages/"
+          cp *.yaml "$RUNNER_TEMP/config/packages/"
           if [ "${{ matrix.variant }}" = read-only ]; then
-            rm "$RUNNER_TEMP/config/packages/unical_mode.yaml"
+            rm "$RUNNER_TEMP/config/packages/unical_write.yaml"
           fi
           cd "$RUNNER_TEMP/config"
           printf 'homeassistant:\n  packages: !include_dir_named packages\n' > configuration.yaml

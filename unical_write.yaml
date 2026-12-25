@@ -1,0 +1,53 @@
+# Unical HP_OWER ONE R over Modbus: WRITES the operating mode. Optional. Unofficial, MIT license.
+# Needs unical.yaml. Call script.unical_set_mode with mode: 0 standby, 2 heating, 6 heating + DHW.
+script:
+  unical_set_mode:
+    alias: "Unical: set mode"
+    mode: queued
+    fields:
+      mode:
+        name: Mode
+        required: true
+        selector:
+          select:
+            options:
+              - { label: Standby, value: "0" }
+              - { label: Heating, value: "2" }
+              - { label: Heating + DHW, value: "6" }
+    sequence:
+      # Read the enable mask (7201) now: its other bits must not change
+      - action: homeassistant.update_entity
+        target:
+          entity_id: sensor.unical_enable_mask
+      - delay: 1
+      - variables:
+          target_mode: "{{ mode | int(-1) }}"
+          mask: "{{ states('sensor.unical_enable_mask') | int(-1) }}"
+      # Stop here if the mode is not allowed or the mask cannot be read
+      - condition: template
+        value_template: "{{ target_mode in [0, 2, 6] and mask >= 0 }}"
+      # 1. Allow remote mode changes: bit 0 of 7201 on
+      - action: modbus.write_register
+        data:
+          hub: unical
+          slave: 1
+          address: 7201
+          value: "{{ mask | bitwise_or(1) }}"
+      # 2. Write the mode
+      - action: modbus.write_register
+        data:
+          hub: unical
+          slave: 1
+          address: 7200
+          value: "{{ target_mode }}"
+      # 3. Wait for the status register (200) to confirm
+      - wait_template: "{{ states('sensor.unical_status') | int(-1) == target_mode }}"
+        timeout: 60
+        continue_on_timeout: true
+      # 4. Bit 0 off again: while it is on, the MODE key on the panel does not work
+      - action: modbus.write_register
+        data:
+          hub: unical
+          slave: 1
+          address: 7201
+          value: "{{ mask | bitwise_and(65534) }}"

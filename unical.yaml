@@ -1,0 +1,178 @@
+# Unical HP_OWER ONE R over Modbus: READ ONLY. Unofficial, MIT license.
+modbus:
+  - name: unical
+    type: serial
+    port: !secret unical_serial_port
+    # Factory settings of the heat pump
+    baudrate: 9600
+    bytesize: 8
+    method: rtu
+    parity: E
+    stopbits: 1
+    timeout: 2
+    sensors:
+      - name: Unical Status
+        unique_id: unical_status
+        slave: 1
+        address: 200 # 0 standby, 1 cooling, 2 heating, 4 DHW only, 5 cooling + DHW, 6 heating + DHW
+        input_type: holding
+        data_type: uint16
+        scan_interval: 10
+      - name: Unical Current setpoint
+        unique_id: unical_current_setpoint
+        slave: 1
+        address: 242
+        input_type: holding
+        data_type: int16
+        scale: 0.1
+        precision: 1
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+        scan_interval: 10
+      - name: Unical Water inlet
+        unique_id: unical_water_inlet
+        slave: 1
+        address: 400 # see "Check water inlet and outlet" in the README
+        input_type: holding
+        data_type: int16
+        scale: 0.1
+        precision: 1
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+        scan_interval: 10
+      - name: Unical Water outlet
+        unique_id: unical_water_outlet
+        slave: 1
+        address: 401 # same
+        input_type: holding
+        data_type: int16
+        scale: 0.1
+        precision: 1
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+        scan_interval: 10
+      - name: Unical DHW temperature
+        unique_id: unical_dhw_temperature
+        slave: 1
+        address: 405 # domestic hot water tank
+        input_type: holding
+        data_type: int16
+        scale: 0.1
+        precision: 1
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+        scan_interval: 10
+      - name: Unical Outdoor temperature
+        unique_id: unical_outdoor_temperature
+        slave: 1
+        address: 428
+        input_type: holding
+        data_type: int16
+        scale: 0.1
+        precision: 1
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+        scan_interval: 10
+      - name: Unical High pressure
+        unique_id: unical_high_pressure
+        slave: 1
+        address: 406
+        input_type: holding
+        data_type: int16
+        scale: 0.01
+        precision: 2
+        unit_of_measurement: "bar"
+        device_class: pressure
+        state_class: measurement
+        scan_interval: 10
+      - name: Unical Low pressure
+        unique_id: unical_low_pressure
+        slave: 1
+        address: 414
+        input_type: holding
+        data_type: int16
+        scale: 0.01
+        precision: 2
+        unit_of_measurement: "bar"
+        device_class: pressure
+        state_class: measurement
+        scan_interval: 10
+      - name: Unical Fan speed
+        unique_id: unical_fan_speed
+        slave: 1
+        address: 7000
+        input_type: holding
+        data_type: uint16
+        scale: 0.1
+        precision: 1
+        unit_of_measurement: "%"
+        state_class: measurement
+        scan_interval: 10
+      - name: Unical Pump speed
+        unique_id: unical_pump_speed
+        slave: 1
+        address: 7001
+        input_type: holding
+        data_type: uint16
+        scale: 0.1
+        precision: 1
+        unit_of_measurement: "%"
+        state_class: measurement
+        scan_interval: 10
+      - name: Unical Compressor hours
+        unique_id: unical_compressor_hours
+        slave: 1
+        address: 305
+        input_type: holding
+        data_type: uint16
+        unit_of_measurement: "h"
+        device_class: duration
+        state_class: total_increasing
+        scan_interval: 30
+      - name: Unical Alarms 950
+        unique_id: unical_alarms_950
+        slave: 1
+        address: 950 # one bit per alarm, 0 = no alarm
+        input_type: holding
+        data_type: uint16
+        scan_interval: 10
+      - name: Unical Alarms 951
+        unique_id: unical_alarms_951
+        slave: 1
+        address: 951
+        input_type: holding
+        data_type: uint16
+        scan_interval: 10
+      - name: Unical Alarms 952
+        unique_id: unical_alarms_952
+        slave: 1
+        address: 952
+        input_type: holding
+        data_type: uint16
+        scan_interval: 10
+      - name: Unical Alarms 953
+        unique_id: unical_alarms_953
+        slave: 1
+        address: 953
+        input_type: holding
+        data_type: uint16
+        scan_interval: 10
+      - name: Unical Alarms 954
+        unique_id: unical_alarms_954
+        slave: 1
+        address: 954
+        input_type: holding
+        data_type: uint16
+        scan_interval: 10
+      - name: Unical Enable mask
+        unique_id: unical_enable_mask
+        slave: 1
+        address: 7201 # used by unical_write.yaml
+        input_type: holding
+        data_type: uint16
+        scan_interval: 30

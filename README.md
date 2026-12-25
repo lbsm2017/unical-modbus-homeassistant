@@ -1,78 +1,95 @@
-# Unical HP_OWER ONE R in Home Assistant over Modbus
+# Unical heat pump over Modbus
 
 [Italiano](README.it.md)
 
-Read a Unical HP_OWER ONE R heat pump from Home Assistant, and optionally switch its operating mode, over a local RS485 cable. No cloud, no extra gateway: YAML packages for Home Assistant's built-in [Modbus integration](https://www.home-assistant.io/integrations/modbus/).
+How to read and control a **Unical HP_OWER ONE R** heat pump over Modbus, with a ready-made example for Home Assistant.
 
-**Unofficial project, not affiliated with or endorsed by Unical.** You use it at your own risk: wiring and writing to a heat pump can affect its operation and its warranty.
+Unofficial project, not affiliated with Unical. Use it at your own risk. Tested on one HP_OWER ONE 120R; other sizes share the same manual but have not been tested.
 
-## What you get
+## 1. Connect
 
-| Package | What it does |
+You need a USB-RS485 adapter and a shielded twisted-pair cable, 50 m at most. **Switch the heat pump off and disconnect it from the mains first.**
+
+| Heat pump terminal | Adapter |
 | --- | --- |
-| [`unical_modbus.yaml`](packages/unical_modbus.yaml) | Water, DHW, outdoor and refrigerant temperatures, pressures, fan and pump speed, compressor hours, status |
-| [`unical_status.yaml`](packages/unical_status.yaml) | Operating mode as text, alarm codes (`E001`, `E006`...), defrost, legionella cycle |
-| [`unical_mode.yaml`](packages/unical_mode.yaml) | Optional, **writes** to the heat pump: `select.unical_mode` with Standby, Heating, Heating + DHW |
+| X-5.2 (R+) | A / D+ |
+| X-5.1 (R-) | B / D- |
+| X-4.1 (GNDR) | GND |
 
-The first two only read.
+Do not connect X-12: it carries 12 V for the Unical touch screen. No answer from the heat pump? Swap A and B. Source: [installation manual][inst], p. 26.
 
-## Compatibility
+## 2. Configure
 
-| Model | State |
+These settings work with any Modbus client:
+
+| Setting | Value |
 | --- | --- |
-| HP_OWER ONE 120R (single-phase) | Registers and mode changes tested on a real unit |
-| Other HP_OWER ONE R sizes | Not tested. They share the same control manual, so they should work |
-| MAXA i-32V5 | Not tested. A [configuration shared by users](https://community.home-assistant.io/t/modbus-heatpump-issue-configuration-esphome/650658) shows the same register map |
+| Protocol | Modbus RTU |
+| Serial | 9600 baud, 8 data bits, even parity, 1 stop bit |
+| Address | 1 |
+| Read | function 3 (holding registers) |
+| Write | function 6 or 16 |
 
-The packages here are a cleaned-up, renamed version of a configuration running on that 120R. The renamed files pass Home Assistant's configuration check, but have not themselves been run against the heat pump.
+Use register numbers exactly as printed, with no offset. Only one master can be on the bus: Home Assistant **or** the Unical touch screen, not both. Source: [control manual][ctrl], p. 45.
 
-If you try another model, please open an issue and say what works.
+## 3. Read
 
-## Install
+The most useful registers (the rest are in [registers.md](registers.md)):
 
-1. Connect a USB-RS485 adapter to the heat pump: see [Wiring](docs/wiring.md).
-2. Find the stable path of the adapter in Settings > System > Hardware > All hardware. It starts with `/dev/serial/by-id/`. Add it to `secrets.yaml`:
+| Register | Content | Unit |
+| --- | --- | --- |
+| 200 | Status: 0 standby, 2 heating, 4 DHW, 6 heating + DHW | |
+| 400 / 401 | Water inlet / outlet | °C x 10 |
+| 405 | Domestic hot water (DHW) | °C x 10 |
+| 428 | Outdoor air | °C x 10 |
+| 950-954 | Alarms, one bit each | |
 
-   ```yaml
-   unical_serial_port: /dev/serial/by-id/usb-...
-   ```
+**In Home Assistant:**
 
-3. Copy `unical_modbus.yaml` and `unical_status.yaml` to `/config/packages/`, and enable packages in `configuration.yaml`:
+1. Copy [unical.yaml](unical.yaml) to `/config/packages/`.
+2. In `configuration.yaml`:
 
    ```yaml
    homeassistant:
      packages: !include_dir_named packages
    ```
 
-4. Check the configuration, restart Home Assistant, and compare the values with the unit's display.
-5. Only once the readings are right, and only if you want to change the mode from Home Assistant, copy `unical_mode.yaml` too and restart.
+3. In `secrets.yaml`, the path of your adapter (Settings > System > Hardware):
 
-## Check water inlet and outlet first
+   ```yaml
+   unical_serial_port: /dev/serial/by-id/usb-...
+   ```
 
-The manual says register 400 is the water inlet and 401 the outlet, and the sensors use those names. On the 120R tested here **they behave the other way round**: with the compressor heating, 400 is warmer than 401. The cause is not known; it may be specific to that installation.
+4. Restart, and compare the values with the heat pump's display.
 
-To check yours: with the compressor running in heating, the outlet must be warmer than the inlet. If it is not, swap the two `address` values in `unical_modbus.yaml`. Both are valid only while the internal pump is running.
+**Check water inlet and outlet.** While heating, the outlet must be warmer than the inlet. On the unit tested it was the other way round: if yours is too, swap addresses 400 and 401.
 
-## Changing the mode
+## 4. Write
 
-`select.unical_mode` calls `script.unical_set_mode`. The script allows only 0, 2 and 6, waits for register 200 to confirm, and leaves the MODE key on the panel usable afterwards.
+To change the operating mode:
 
-- Home Assistant's Modbus write action does not report failures to the caller. Trust the status read back, not the command.
-- Whether writes end up in the controller's permanent memory is not known. Do not write in a loop: write only when the mode has to change.
-- Avoid changing mode while `binary_sensor.unical_defrost` is on.
-- Standby turns heating off. In winter, do not rely on it without knowing how your system is protected from freezing.
+1. Read 7201 and write it back with bit 0 on. This allows remote changes.
+2. Write the mode to 7200: `0` standby, `2` heating, `6` heating + DHW.
+3. Read 200 until it shows the new mode.
+4. Write 7201 with bit 0 off. While it is on, the MODE key on the panel does not work.
 
-## Not included, on purpose
+**In Home Assistant:** copy [unical_write.yaml](unical_write.yaml) too, restart, and run `script.unical_set_mode`. If the MODE key ever stops working, for example after a restart in the middle of a write, run the script again.
 
-Setpoints, cooling, DHW-only mode, forced defrost, air purge and the legionella cycle are documented in [Registers](docs/registers.md) but have no entity, because writing them has not been tested on a real unit.
+- Write only when something has to change: it is not known whether writes wear out the controller's memory.
+- Never write values that are not in the manual: it warns of unexpected behaviour.
+- Standby stops heating. In winter, mind the frost.
+- Setpoints can be written according to the manual, but this has **not been tested** here: see [registers.md](registers.md#write).
 
-## Documentation
+## Unical references
 
-- [Registers](docs/registers.md): the full map, with what has been tested
-- [Alarms](docs/alarms.md): codes and bits
-- [Wiring](docs/wiring.md): terminals, cable, serial settings
-- [Control manual by Unical](https://www.unicalag.it/upload/blocchi/X4028allegatoMANUALE_UTENTE1-1X_00338956-manuale-controllo-hp_ower-one-r_ed5.pdf) (PDF, Italian): the source of the register map, chapter 15
+- [HP_OWER ONE R product page][prod]
+- [Control manual][ctrl] (PDF, Italian): Modbus registers in chapter 15, pp. 45-48; alarms on pp. 42-44
+- [Installation manual][inst] (PDF, Italian): terminals and cable
+- [Technical data][data] (PDF, Italian)
 
-## License
+[MIT license](LICENSE). Unical and HP_OWER are trademarks of their owner.
 
-[MIT](LICENSE). Unical, HP_OWER and MAXA are trademarks of their respective owners and are used only to identify the products.
+[prod]: https://www.unicalag.it/prodotti/pompe-di-calore-5509/pompe-di-calore-aria-acqua/4028/hp_ower-one-r
+[ctrl]: https://www.unicalag.it/upload/blocchi/X4028allegatoMANUALE_UTENTE1-1X_00338956-manuale-controllo-hp_ower-one-r_ed5.pdf
+[inst]: https://www.unicalag.it/upload/blocchi/X4028allegatoMANUALE_INSTALLAZIONE1-1X_00338957-manuale-install-hp-ower-one-r-7-ed.pdf
+[data]: https://www.unicalag.it/upload/blocchi/X4028allegatoDATI_TECNICI1-1X_hp_ower-one-r_05-2025_it.pdf
