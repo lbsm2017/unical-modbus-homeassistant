@@ -34,7 +34,7 @@ Use register numbers exactly as printed, with no offset. Only one master can be 
 
 ## 3. Read
 
-The most useful registers (the rest are in [registers.md](registers.md)):
+The most useful registers (the rest are in [registers.md](registers.md), or [mapping.md](mapping.md) for the complete list in Italian):
 
 | Register | Content | Unit |
 | --- | --- | --- |
@@ -43,6 +43,19 @@ The most useful registers (the rest are in [registers.md](registers.md)):
 | 405 | Domestic hot water (DHW) | °C x 10 |
 | 428 | Outdoor air | °C x 10 |
 | 950-954 | Alarms, one bit each | |
+
+One real reading, raw and converted:
+
+| Register | Raw | Value |
+| --- | --- | --- |
+| 200 | 6 | heating + DHW |
+| 405 | 290 | 29.0 °C |
+| 406 | 3702 | 37.02 bar |
+| 428 | -1 | -0.1 °C |
+
+This is what 40 minutes look like on a real 120R, read every 10 seconds: hot water being used, the tank heating up again, a defrost and a high pressure alarm.
+
+![Chart of registers 400, 401, 405 and 406 over 40 minutes, with a defrost and an E001 alarm](images/readings.png)
 
 **In Home Assistant:**
 

@@ -34,7 +34,7 @@ I numeri dei registri si usano così come sono stampati, senza scarti. Sul bus c
 
 ## 3. Leggere
 
-I registri più utili (gli altri sono in [registers.md](registers.md), in inglese):
+I registri più utili (tutti gli altri, spiegati, sono in [mapping.md](mapping.md)):
 
 | Registro | Contenuto | Unità |
 | --- | --- | --- |
@@ -43,6 +43,19 @@ I registri più utili (gli altri sono in [registers.md](registers.md), in ingles
 | 405 | Acqua calda sanitaria | °C x 10 |
 | 428 | Aria esterna | °C x 10 |
 | 950-954 | Allarmi, un bit ciascuno | |
+
+Una lettura vera, grezza e convertita:
+
+| Registro | Grezzo | Valore |
+| --- | --- | --- |
+| 200 | 6 | caldo + sanitario |
+| 405 | 290 | 29,0 °C |
+| 406 | 3702 | 37,02 bar |
+| 428 | -1 | -0,1 °C |
+
+Ecco 40 minuti su una 120R vera, letti ogni 10 secondi: si usa acqua calda, il bollitore si riscalda, poi uno sbrinamento e un allarme di alta pressione. Nel grafico (in inglese) 400 e 401 sono l'acqua, 405 il bollitore, 406 l'alta pressione.
+
+![Grafico dei registri 400, 401, 405 e 406 in 40 minuti, con uno sbrinamento e un allarme E001](images/readings.png)
 
 **In Home Assistant:**
 
@@ -78,7 +91,7 @@ Per cambiare il modo di funzionamento:
 - Scrivi solo quando qualcosa deve cambiare: non si sa se le scritture consumano la memoria del controllore.
 - Non scrivere mai valori che non sono nel manuale: avverte che possono dare funzionamenti inattesi.
 - Lo stand-by ferma il riscaldamento. D'inverno attenzione al gelo.
-- Secondo il manuale si possono scrivere anche i setpoint, ma qui **non è stato provato**: vedi [registers.md](registers.md#write).
+- Secondo il manuale si possono scrivere anche i setpoint, ma qui **non è stato provato**: vedi [mapping.md](mapping.md#registri-che-si-scrivono).
 
 ## Riferimenti Unical
 
